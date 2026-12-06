@@ -3,7 +3,7 @@
  *
  *   • syncVehicleStock(env, { dryRun })  — called by the daily cron and by the manual route.
  *   • handleStockSyncNow(request, ctx, jsonResponse) — POST /api/admin/sync-stock
- *       header  X-Tracking-Key: <TRACKING_API_KEY>
+ *       header  X-Sync-Key: <STOCK_SYNC_KEY>
  *       ?dry=1  fetches + maps but writes nothing (use this first).
  *
  * Secrets / vars (Cloudflare dashboard, worker "efficient-finance-widget"):
@@ -172,8 +172,8 @@ function safeEqual(a, b) {
 
 export async function handleStockSyncNow(request, ctx, jsonResponse) {
   const { env, origin } = ctx;
-  if (!env.TRACKING_API_KEY) return jsonResponse({ error: 'Not configured' }, 503, origin, env);
-  if (!safeEqual(request.headers.get('X-Tracking-Key'), env.TRACKING_API_KEY)) {
+  if (!env.STOCK_SYNC_KEY) return jsonResponse({ error: 'Not configured' }, 503, origin, env);
+  if (!safeEqual(request.headers.get('X-Sync-Key'), env.STOCK_SYNC_KEY)) {
     return jsonResponse({ error: 'Unauthorized' }, 401, origin, env);
   }
   const dry = new URL(request.url).searchParams.get('dry') === '1';
