@@ -13,6 +13,7 @@ import { handleDealerConfig }    from './routes/dealerConfig.js';
 import { handleAddressSearch }   from './routes/addressSearch.js';
 import { handleGetPolicies }     from './routes/getPolicies.js';
 import { handleLookups }         from './routes/lookups.js';
+import { syncVehicleStock, handleStockSyncNow } from './routes/dealerosStockSync.js';
 import { runStatusSync, runFullBackfill, runPerDealerBackfill, debugFetchStatusListXML, debugFetchPolicyDetailsXML } from './routes/statusSync.js';
 
 // ── CORS headers ──────────────────────────────────────────────
@@ -104,6 +105,10 @@ export default {
       }
       if (path.startsWith('/api/lookup/') && method === 'GET') {
         return handleLookups(request, ctx2, jsonResponse);
+      }
+      // DealerOS stock sync — manual trigger (?dry=1 = preview only). Needs X-Tracking-Key header.
+      if (path === '/api/admin/sync-stock' && method === 'POST') {
+        return handleStockSyncNow(request, ctx2, jsonResponse);
       }
       if (path === '/api/financing/applicant' && method === 'GET') {
         return handleGetApplicant(request, ctx2, jsonResponse);
@@ -236,6 +241,11 @@ export default {
 
   // ── Scheduled handler (cron) ──────────────────────────────────
   async scheduled(event, env, ctx) {
+    // Daily DealerOS stock sync (01:00 UTC). Any other cron keeps running the Edith status sync.
+    if (event.cron === '0 1 * * *') {
+      ctx.waitUntil(syncVehicleStock(env));
+      return;
+    }
     ctx.waitUntil(runStatusSync(env));
   },
 };
